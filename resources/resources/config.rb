@@ -1,4 +1,4 @@
-actions :add, :remove, :register, :deregister, :add_s3_conf_nginx, :add_malware
+actions :add, :remove, :add_s3_conf_nginx, :add_malware
 default_action :add
 
 attribute :user, kind_of: String, default: 'seaweedfs'
