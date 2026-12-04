@@ -3,11 +3,6 @@ default_action :add
 
 attribute :user, kind_of: String, default: 'seaweedfs'
 attribute :group, kind_of: String, default: 'seaweedfs'
-attribute :access_key_id, kind_of: String, default: 'redborder'
-attribute :secret_key_id, kind_of: String, default: 'redborder'
-# No default: the malware identity is only created with the credentials of its data bag
-attribute :malware_access_key_id, kind_of: [String, NilClass], default: nil
-attribute :malware_secret_key_id, kind_of: [String, NilClass], default: nil
 attribute :s3_bucket, kind_of: String, default: 'bucket'
 attribute :s3_malware_bucket, kind_of: String, default: 'malware'
 attribute :s3_endpoint, kind_of: String, default: 's3.service'
