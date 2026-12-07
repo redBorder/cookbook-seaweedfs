@@ -1,1 +1,14 @@
-<%= Chef::JSONCompat.to_json_pretty(@config) %>
+{
+  "identities": [
+    {
+      "name": "redborder",
+      "credentials": [{ "accessKey": "<%= @s3_user %>", "secretKey": "<%= @s3_password %>" }],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    },
+    {
+      "name": "malware",
+      "credentials": [{ "accessKey": "<%= @s3_malware_user %>", "secretKey": "<%= @s3_malware_password %>" }],
+      "actions": ["Read:<%= @s3_malware_bucket %>", "Write:<%= @s3_malware_bucket %>", "List:<%= @s3_malware_bucket %>", "Tagging:<%= @s3_malware_bucket %>"]
+    }
+  ]
+}

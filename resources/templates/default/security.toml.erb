@@ -2,20 +2,20 @@
 
 # Volume servers: writes and reads need a token signed by the master/filer
 [jwt.signing]
-key = "<%= @volume_write_key %>"
+key = "<%= @jwt["volume-write"] %>"
 expires_after_seconds = 10
 
 [jwt.signing.read]
-key = "<%= @volume_read_key %>"
+key = "<%= @jwt["volume-read"] %>"
 expires_after_seconds = 10
 
 # Filer: its HTTP API and its IAM gRPC service need an admin token
 [jwt.filer_signing]
-key = "<%= @filer_write_key %>"
+key = "<%= @jwt["filer-write"] %>"
 expires_after_seconds = 10
 
 [jwt.filer_signing.read]
-key = "<%= @filer_read_key %>"
+key = "<%= @jwt["filer-read"] %>"
 expires_after_seconds = 10
 
 [access]

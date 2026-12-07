@@ -18,18 +18,31 @@ action :add do
     replication = seaweedfs_replication(s3_nodes)
     is_master = masters.include?(ipaddress)
 
-    # The first S3 manager creates the credentials, the rest get them from the data bag
-    if !s3_ready?
+    if s3_ready?
+      # nil while OpenBao is sealed
+      s3 = OpenBao.run_secret('s3') || {}
+      s3_user = s3['s3_access_key_id']
+      s3_password = s3['s3_secret_key_id']
+      mal = OpenBao.run_secret('s3_malware') || {}
+      s3_malware_user = mal['s3_malware_access_key_id']
+      s3_malware_password = mal['s3_malware_secret_key_id']
+    else
+      # first S3 manager of the cluster: generate the keys, OpenBao does not exist yet (seeded for 'rb_openbao init')
       s3_user = generate_random_key(20)
       s3_password = generate_random_key(40)
       s3_malware_user = generate_random_key(20)
       s3_malware_password = generate_random_key(40)
-    else
-      s3_user = new_resource.access_key_id
-      s3_password = new_resource.secret_key_id
-      s3_malware_user = new_resource.malware_access_key_id
-      s3_malware_password = new_resource.malware_secret_key_id
+      OpenBao.seed_secret('s3', 's3_access_key_id' => s3_user, 's3_secret_key_id' => s3_password)
+      OpenBao.seed_secret('s3_malware', 's3_malware_access_key_id' => s3_malware_user,
+                                        's3_malware_secret_key_id' => s3_malware_password)
     end
+    keys = { s3_user: OpenBao.ref('s3', 's3_access_key_id'), s3_password: OpenBao.ref('s3', 's3_secret_key_id'),
+             s3_malware_user: OpenBao.ref('s3_malware', 's3_malware_access_key_id'),
+             s3_malware_password: OpenBao.ref('s3_malware', 's3_malware_secret_key_id') }
+    real = if s3_password && s3_malware_password
+             { s3_user: s3_user, s3_password: s3_password,
+               s3_malware_user: s3_malware_user, s3_malware_password: s3_malware_password }
+           end
 
     dnf_package 'redborder-seaweedfs' do
       action :upgrade
@@ -48,47 +61,29 @@ action :add do
       end
     end
 
-    # S3 identities: the admin user and the malware user, limited to its bucket
-    identities = [
-      {
-        'name' => 'redborder',
-        'credentials' => [{ 'accessKey' => s3_user, 'secretKey' => s3_password }],
-        'actions' => %w(Admin Read Write List Tagging),
-      },
-    ]
-    if s3_malware_user && s3_malware_password
-      identities << {
-        'name' => 'malware',
-        'credentials' => [{ 'accessKey' => s3_malware_user, 'secretKey' => s3_malware_password }],
-        'actions' => %w(Read Write List Tagging).map { |a| "#{a}:#{s3_malware_bucket}" },
-      }
-    end
+    # S3 identities (the admin user and the malware user, limited to its bucket) and the JWT keys shared
+    # by every SeaweedFS service of the cluster, derived from the S3 password
+    jwt_uses = %w(volume-write volume-read filer-write filer-read)
+    jwt = jwt_uses.to_h { |u| [u, OpenBao.expr('s3', %(hmacSHA256Hex "seaweedfs-jwt-#{u}" .Data.data.s3_secret_key_id))] }
+    jwt_real = real && jwt_uses.to_h { |u| [u, seaweedfs_key(s3_password, u)] }
+    { 's3.json' => ['s3.json.erb', keys.merge(s3_malware_bucket: s3_malware_bucket), real&.merge(s3_malware_bucket: s3_malware_bucket), %w(seaweedfs-filer)],
+      'security.toml' => ['security.toml.erb', { jwt: jwt }, real && { jwt: jwt_real }, services] }.each do |file, (src, vars, boot, units)|
+      openbao_secret_file "seaweedfs-#{file}" do
+        source src
+        cookbook 'seaweedfs'
+        variables vars
+        bootstrap_variables boot
+        destination "/run/rb-secrets/seaweedfs/#{file}"
+        owner 'root'
+        group group
+        mode '0640'
+        unit units
+      end
 
-    template '/etc/seaweedfs/s3.json' do
-      source 's3.json.erb'
-      cookbook 'seaweedfs'
-      owner 'root'
-      group group
-      mode '0640'
-      sensitive true
-      variables(config: { 'identities' => identities })
-      notifies :restart, 'service[seaweedfs-filer]', :delayed
-    end
-
-    template '/etc/seaweedfs/security.toml' do
-      source 'security.toml.erb'
-      cookbook 'seaweedfs'
-      owner 'root'
-      group group
-      mode '0640'
-      sensitive true
-      variables(
-        volume_write_key: seaweedfs_key(s3_password, 'volume-write'),
-        volume_read_key: seaweedfs_key(s3_password, 'volume-read'),
-        filer_write_key: seaweedfs_key(s3_password, 'filer-write'),
-        filer_read_key: seaweedfs_key(s3_password, 'filer-read')
-      )
-      services.each { |svc| notifies :restart, "service[#{svc}]", :delayed }
+      link "/etc/seaweedfs/#{file}" do
+        to "/run/rb-secrets/seaweedfs/#{file}"
+        units.each { |svc| notifies :restart, "service[#{svc}]", :delayed }
+      end
     end
 
     template '/etc/seaweedfs/filer.toml' do
@@ -152,43 +147,40 @@ action :add do
       notifies :restart, 'service[seaweedfs-filer]', :delayed
     end
 
-    unless s3_ready?
-      template '/etc/redborder/s3_init_conf.yml' do
-        source 's3_init_conf.yml.erb'
+    # root-only JSON with the real keys, for Chef itself (OpenBao.run_secret)
+    %w(s3 s3_malware).each do |name|
+      openbao_secret_file "root-#{name}" do
+        source 'secret.json.ctmpl.erb'
+        cookbook 'openbao'
+        variables(path: name)
+        destination "/run/rb-secrets/root/#{name}.json"
+        owner 'root'
+        group 'root'
+        mode '0600'
+      end
+    end
+
+    common = { s3_bucket: s3_bucket, s3_endpoint: s3_endpoint, s3_malware_bucket: s3_malware_bucket,
+               s3_malware_endpoint: s3_malware_endpoint, cdomain: cdomain }
+    malware = ->(h) { h && { s3_user: h[:s3_malware_user], s3_password: h[:s3_malware_password] } }
+    { '/etc/redborder/s3_init_conf.yml' => ['s3_init_conf.yml.erb', 's3-init-conf', keys, real],
+      '/etc/redborder/s3_malware_init_conf.yml' => ['s3_malware_init_conf.yml.erb', 's3-malware-init-conf', keys, real],
+      '/root/.s3cfg_initial' => ['s3cfg_initial.erb', 's3cfg-initial', keys, real],
+      '/root/.s3cfg_malware_initial' => ['s3cfg_malware_initial.erb', 's3cfg-malware-initial', malware.call(keys), malware.call(real)] }.each do |path, (src, name, vars, boot)|
+      run_file = "/run/rb-secrets/root/#{::File.basename(path).sub(/^\./, '')}"
+      openbao_secret_file name do
+        source src
         cookbook 'seaweedfs'
-        sensitive true
-        variables(
-          s3_user: s3_user,
-          s3_password: s3_password,
-          s3_bucket: s3_bucket,
-          s3_endpoint: s3_endpoint,
-          cdomain: cdomain
-        )
+        variables common.merge(vars)
+        bootstrap_variables boot && common.merge(boot)
+        destination run_file
+        owner 'root'
+        group 'root'
+        mode '0600'
       end
 
-      template '/etc/redborder/s3_malware_init_conf.yml' do
-        source 's3_malware_init_conf.yml.erb'
-        cookbook 'seaweedfs'
-        sensitive true
-        variables(
-          s3_malware_user: s3_malware_user,
-          s3_malware_password: s3_malware_password,
-          s3_malware_bucket: s3_malware_bucket,
-          s3_malware_endpoint: s3_malware_endpoint,
-          cdomain: cdomain
-        )
-      end
-
-      template '/root/.s3cfg_initial' do
-        source 's3cfg_initial.erb'
-        cookbook 'seaweedfs'
-        sensitive true
-        variables(
-          s3_user: s3_user,
-          s3_password: s3_password,
-          s3_endpoint: s3_endpoint,
-          cdomain: cdomain
-        )
+      link path do
+        to run_file
       end
     end
 
@@ -226,27 +218,7 @@ action :add do
 end
 
 action :add_malware do
-  begin
-    s3_endpoint = new_resource.s3_endpoint
-    s3_malware_endpoint = new_resource.s3_malware_endpoint
-    cdomain = get_cdomain
-
-    # The malware identity itself is in /etc/seaweedfs/s3.json (action :add)
-    template '/root/.s3cfg_malware_initial' do
-      source 's3cfg_malware_initial.erb'
-      cookbook 'seaweedfs'
-      sensitive true
-      variables(
-        s3_user: new_resource.malware_access_key_id,
-        s3_password: new_resource.malware_secret_key_id,
-        s3_endpoint: s3_endpoint,
-        s3_malware_endpoint: s3_malware_endpoint,
-        cdomain: cdomain
-      )
-    end
-  rescue => e
-    Chef::Log.error("Error configuring the malware s3 user: #{e.message}")
-  end
+  # The malware identity is in /etc/seaweedfs/s3.json and its .s3cfg in /root (action :add)
 end
 
 action :add_s3_conf_nginx do

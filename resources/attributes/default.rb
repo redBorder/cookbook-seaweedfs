@@ -15,8 +15,6 @@ default['seaweedfs']['volume_size_limit_mb'] = 1024
 # Low free space marks the volumes read only
 default['seaweedfs']['min_free_space'] = '5'
 
-default['seaweedfs']['access_key_id'] = 'redborder'
-default['seaweedfs']['secret_key_id'] = 'redborder'
 default['seaweedfs']['s3_bucket'] = 'bucket'
 default['seaweedfs']['s3_malware_bucket'] = 'malware'
 default['seaweedfs']['s3_endpoint'] = 's3.service'
