@@ -14,9 +14,9 @@ action :add do
     cdomain = get_cdomain
 
     s3_nodes = s3_cluster_nodes(new_resource.managers_with_s3, new_resource.cluster_info, ipaddress)
-    masters, replication = seaweedfs_topology(s3_nodes, new_resource.topology_degraded)
+    masters, replication, known_nodes = seaweedfs_topology(s3_nodes, new_resource.topology_degraded, new_resource.retired_ips)
     is_master = masters.include?(ipaddress)
-    node.normal['seaweedfs']['topology'] = { 'masters' => masters, 'replication' => replication }
+    node.normal['seaweedfs']['topology'] = { 'masters' => masters, 'replication' => replication, 'nodes' => known_nodes }
 
     # The first S3 manager creates the credentials, the rest get them from the data bag
     if !s3_ready?
