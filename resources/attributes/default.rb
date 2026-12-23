@@ -24,3 +24,5 @@ default['seaweedfs']['s3_malware_endpoint'] = 'malware.s3.service'
 
 # Flags
 default['seaweedfs']['replication'] = nil
+# Masters and replication of the cluster, kept once set (seaweedfs_topology)
+default['seaweedfs']['topology'] = nil

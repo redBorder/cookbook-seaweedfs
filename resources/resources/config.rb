@@ -18,4 +18,9 @@ attribute :ipaddress, kind_of: String, default: '127.0.0.1'
 attribute :managers_with_s3, kind_of: Array, default: []
 # Cluster info of the managers ({ name => { 'ipaddress_sync' => ip } })
 attribute :cluster_info, kind_of: Hash, default: {}
+# The topology could not be read completely this run: masters and replication are kept
+attribute :topology_degraded, kind_of: [TrueClass, FalseClass, NilClass], default: false
+# Sync addresses of the retired managers (rb-manager cluster_members): the only shrinks of masters
+# and replication done on their own are the ones they explain
+attribute :retired_ips, kind_of: Array, default: []
 attribute :s3_hosts, kind_of: Array, default: ['localhost:8333']
