@@ -1,6 +1,15 @@
 cookbook-seaweedfs CHANGELOG
 ===============
 
+## 2.1.0
+
+  - Miguel Negrón
+    - [48fc875] Merge pull request #4 from redBorder/improvement/#27592_cluster_members
+  - manegron
+    - [48fc875] Merge pull request #4 from redBorder/improvement/#27592_cluster_members
+    - [b3447c9] Shrink seaweedfs masters and replication only for retired managers
+    - [3255a6d] Never shrink seaweedfs masters or replication automatically
+
 ## 2.0.0
 
   - Miguel Negrón
