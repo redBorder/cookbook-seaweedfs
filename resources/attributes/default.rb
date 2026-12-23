@@ -23,5 +23,4 @@ default['seaweedfs']['s3_endpoint'] = 's3.service'
 default['seaweedfs']['s3_malware_endpoint'] = 'malware.s3.service'
 
 # Flags
-default['seaweedfs']['registered'] = false
 default['seaweedfs']['replication'] = nil
