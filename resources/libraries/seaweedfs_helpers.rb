@@ -63,6 +63,61 @@ module Seaweedfs
       s3_nodes.size > 1 ? '001' : '000'
     end
 
+    # Masters and replication of the cluster (#27592). Once set they are kept in the node
+    # (seaweedfs/topology) and only grow on their own:
+    #   - masters: they change only to a list that contains every current master (1 -> 3)
+    #   - replication: 000 -> 001, never 001 -> 000
+    # Anything else (fewer S3 managers, other managers, an incomplete topology) keeps them, with a
+    # warning: a search or a data bag that returns fewer managers must not leave a master alone
+    # with its own data (replication 000), it would delete the volumes of the others when they
+    # meet again. Shrinking is an operator action (delete seaweedfs/topology in the node).
+    # The first time, the current ones are read from /etc/default/seaweedfs-filer (upgrade)
+    def seaweedfs_topology(s3_nodes, topology_degraded)
+      wanted_masters = seaweedfs_masters(s3_nodes)
+      wanted_replication = seaweedfs_replication(s3_nodes)
+      current = node['seaweedfs']['topology'] ? node['seaweedfs']['topology'].to_hash : current_seaweedfs_topology
+      current_masters = current['masters'].to_a
+      current_replication = current['replication']
+
+      return [wanted_masters, wanted_replication] if current_masters.empty? || current_replication.nil?
+
+      if topology_degraded
+        Chef::Log.warn('SeaweedFS: incomplete cluster topology, masters and replication are kept')
+        return [current_masters, current_replication]
+      end
+
+      masters = current_masters
+      if wanted_masters != current_masters
+        if (current_masters - wanted_masters).empty?
+          masters = wanted_masters
+          Chef::Log.info("SeaweedFS masters: #{current_masters.join(',')} -> #{wanted_masters.join(',')}")
+        else
+          Chef::Log.warn("SeaweedFS masters kept (#{current_masters.join(',')}): the S3 managers would give #{wanted_masters.join(',')}")
+        end
+      end
+
+      replication = current_replication
+      if wanted_replication != current_replication
+        if current_replication == '000'
+          replication = wanted_replication
+        else
+          Chef::Log.warn("SeaweedFS replication kept (#{current_replication}): the S3 managers would give #{wanted_replication}")
+        end
+      end
+
+      [masters, replication]
+    end
+
+    # Masters and replication of the running configuration of this node, {} if it has none
+    def current_seaweedfs_topology
+      options = File.read('/etc/default/seaweedfs-filer')
+      masters = options[/-master=(\S+)/, 1].to_s.split(',').map { |peer| peer.sub(/:\d+\z/, '') }
+      replication = options[/-defaultReplicaPlacement=(\d{3})/, 1]
+      masters.empty? || replication.nil? ? {} : { 'masters' => masters, 'replication' => replication }
+    rescue StandardError
+      {}
+    end
+
     # JWT key of the security.toml, the same in every node: derived from the S3 secret of the
     # cluster, a different one for each use
     def seaweedfs_key(secret, use)

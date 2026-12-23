@@ -18,4 +18,6 @@ attribute :ipaddress, kind_of: String, default: '127.0.0.1'
 attribute :managers_with_s3, kind_of: Array, default: []
 # Cluster info of the managers ({ name => { 'ipaddress_sync' => ip } })
 attribute :cluster_info, kind_of: Hash, default: {}
+# The topology could not be read completely this run: masters and replication are kept
+attribute :topology_degraded, kind_of: [TrueClass, FalseClass, NilClass], default: false
 attribute :s3_hosts, kind_of: Array, default: ['localhost:8333']

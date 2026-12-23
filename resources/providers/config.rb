@@ -14,9 +14,9 @@ action :add do
     cdomain = get_cdomain
 
     s3_nodes = s3_cluster_nodes(new_resource.managers_with_s3, new_resource.cluster_info, ipaddress)
-    masters = seaweedfs_masters(s3_nodes)
-    replication = seaweedfs_replication(s3_nodes)
+    masters, replication = seaweedfs_topology(s3_nodes, new_resource.topology_degraded)
     is_master = masters.include?(ipaddress)
+    node.normal['seaweedfs']['topology'] = { 'masters' => masters, 'replication' => replication }
 
     # The first S3 manager creates the credentials, the rest get them from the data bag
     if !s3_ready?
@@ -313,6 +313,7 @@ action :remove do
     end
 
     node.normal['seaweedfs']['replication'] = nil
+    node.normal['seaweedfs']['topology'] = nil
 
     Chef::Log.info('SeaweedFS cookbook has been processed')
   rescue => e
