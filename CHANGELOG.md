@@ -1,6 +1,13 @@
 cookbook-seaweedfs CHANGELOG
 ===============
 
+## 2.1.4
+
+  - Miguel Negrón
+    - [a943041] Merge pull request #11 from redBorder/improvement/#28026_cookbook_sbom_deps
+  - manegron
+    - [dd9d69d] Add the cookbook dependencies and the installed packages to the SBOM
+
 ## 2.1.3
 
   - Miguel Negrón
