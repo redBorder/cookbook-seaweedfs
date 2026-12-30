@@ -1,6 +1,13 @@
 cookbook-seaweedfs CHANGELOG
 ===============
 
+## 2.1.2
+
+  - Miguel Negrón
+    - [addcc69] Merge pull request #6 from redBorder/improvement/#27985_pin_ci_tools
+  - manegron
+    - [dbc902e] Pin the CI tools and restrict the workflow token
+
 ## 2.1.1
 
   - Miguel Negrón
