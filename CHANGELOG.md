@@ -1,6 +1,13 @@
 cookbook-seaweedfs CHANGELOG
 ===============
 
+## 2.1.3
+
+  - Miguel Negrón
+    - [ca356ca] Merge pull request #10 from redBorder/improvement/#28023_actions_node24
+  - manegron
+    - [9f8b829] Update the pinned actions to their Node 24 versions
+
 ## 2.1.2
 
   - Miguel Negrón
