@@ -152,10 +152,14 @@ action :add do
       notifies :restart, 'service[seaweedfs-filer]', :delayed
     end
 
+    # The files with the S3 keys: only root
     unless s3_ready?
       template '/etc/redborder/s3_init_conf.yml' do
         source 's3_init_conf.yml.erb'
         cookbook 'seaweedfs'
+        owner 'root'
+        group 'root'
+        mode '0600'
         sensitive true
         variables(
           s3_user: s3_user,
@@ -169,6 +173,9 @@ action :add do
       template '/etc/redborder/s3_malware_init_conf.yml' do
         source 's3_malware_init_conf.yml.erb'
         cookbook 'seaweedfs'
+        owner 'root'
+        group 'root'
+        mode '0600'
         sensitive true
         variables(
           s3_malware_user: s3_malware_user,
@@ -182,6 +189,9 @@ action :add do
       template '/root/.s3cfg_initial' do
         source 's3cfg_initial.erb'
         cookbook 'seaweedfs'
+        owner 'root'
+        group 'root'
+        mode '0600'
         sensitive true
         variables(
           s3_user: s3_user,
@@ -235,6 +245,9 @@ action :add_malware do
     template '/root/.s3cfg_malware_initial' do
       source 's3cfg_malware_initial.erb'
       cookbook 'seaweedfs'
+      owner 'root'
+      group 'root'
+      mode '0600'
       sensitive true
       variables(
         s3_user: new_resource.malware_access_key_id,
