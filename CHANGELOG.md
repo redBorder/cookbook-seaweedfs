@@ -1,6 +1,13 @@
 cookbook-seaweedfs CHANGELOG
 ===============
 
+## 2.1.5
+
+  - Miguel Negrón
+    - [019e7bb] Merge pull request #12 from redBorder/bugfix/#28098_s3_init_conf_permissions
+  - manegron
+    - [f70bd52] Make the templates with the S3 keys readable only by root
+
 ## 2.1.4
 
   - Miguel Negrón
